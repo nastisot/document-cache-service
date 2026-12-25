@@ -24,7 +24,12 @@ type HTTPConfig struct {
 }
 
 type DatabaseConfig struct {
-	URL string
+	URL             string
+	MaxConns        int32
+	MinConns        int32
+	ConnectTimeout  time.Duration
+	MaxConnLifetime time.Duration
+	MaxConnIdleTime time.Duration
 }
 
 type AuthConfig struct {
@@ -80,6 +85,9 @@ func Load() (Config, error) {
 		{"HTTP_SHUTDOWN_TIMEOUT", 10 * time.Second, &cfg.HTTP.ShutdownTimeout},
 		{"SESSION_TTL", 24 * time.Hour, &cfg.Auth.SessionTTL},
 		{"CACHE_TTL", 5 * time.Minute, &cfg.Cache.TTL},
+		{"DB_CONNECT_TIMEOUT", 5 * time.Second, &cfg.Database.ConnectTimeout},
+		{"DB_MAX_CONN_LIFETIME", time.Hour, &cfg.Database.MaxConnLifetime},
+		{"DB_MAX_CONN_IDLE_TIMEOUT", 15 * time.Minute, &cfg.Database.MaxConnIdleTime},
 	}
 
 	for _, item := range durations {
@@ -125,6 +133,23 @@ func Load() (Config, error) {
 		}
 		*item.target = value
 	}
+
+	maxConns, err := getInt64("DB_MAX_CONNS", 20)
+	if err != nil {
+		return Config{}, err
+	}
+
+	minConns, err := getInt64("DB_MIN_CONNS", 2)
+	if err != nil {
+		return Config{}, err
+	}
+
+	if maxConns > 1<<31-1 || minConns > maxConns {
+		return Config{}, fmt.Errorf("invalid database pool limits")
+	}
+
+	cfg.Database.MaxConns = int32(maxConns)
+	cfg.Database.MinConns = int32(minConns)
 
 	return cfg, nil
 }
