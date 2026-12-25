@@ -8,7 +8,9 @@
 *.so
 *.dylib
 
-# Test binary, built with `go test -c`
+# Build artifacts
+/bin/
+/dist/
 *.test
 
 # Code coverage profiles and other test artifacts
@@ -28,7 +30,15 @@ go.work.sum
 
 # env file
 .env
+.env.*
+!.env.example
 
 # Editor/IDE
-# .idea/
-# .vscode/
+.idea/
+*.iml
+
+# Local document storage
+/data/
+
+# Logs
+*.log
