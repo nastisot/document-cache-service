@@ -11,8 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/nastisot/document-cache-service/internal/application/auth"
 	"github.com/nastisot/document-cache-service/internal/config"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/postgres"
+	"github.com/nastisot/document-cache-service/internal/infrastructure/security"
 	httptransport "github.com/nastisot/document-cache-service/internal/transport/http"
 )
 
@@ -46,7 +48,16 @@ func run(logger *slog.Logger) error {
 
 	logger.Info("database connection established")
 
-	router := httptransport.NewRouter()
+	userRepository := postgres.NewUserRepository(pool)
+
+	passwordHasher := security.NewArgon2Hasher()
+	tokenProvider := security.NewTokenProvider()
+
+	authService := auth.NewService(userRepository, nil, passwordHasher, tokenProvider, nil, cfg.Auth.AdminToken, cfg.Auth.SessionTTL)
+
+	authHandler := httptransport.NewAuthHandler(authService, logger)
+
+	router := httptransport.NewRouter(authHandler)
 
 	server := &http.Server{
 		Addr:              cfg.HTTP.Addr,
