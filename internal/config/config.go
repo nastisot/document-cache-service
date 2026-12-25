@@ -60,7 +60,7 @@ func Load() (Config, error) {
 			URL: os.Getenv("DATABASE_URL"),
 		},
 		Auth: AuthConfig{
-			AdminToken: os.Getenv("AUTH_ADMIN_TOKEN"),
+			AdminToken: os.Getenv("ADMIN_TOKEN"),
 		},
 		Storage: StorageConfig{
 			Path: getEnv("STORAGE_PATH", "./data/documents"),
