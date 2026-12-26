@@ -9,7 +9,8 @@ import (
 )
 
 type userRepositoryStub struct {
-	createFn func(context.Context, domain.User) error
+	createFn      func(context.Context, domain.User) error
+	findByLoginFn func(context.Context, string) (domain.User, error)
 }
 
 func (r *userRepositoryStub) Create(ctx context.Context, user domain.User) error {
@@ -17,11 +18,12 @@ func (r *userRepositoryStub) Create(ctx context.Context, user domain.User) error
 }
 
 func (r *userRepositoryStub) FindByLogin(ctx context.Context, login string) (domain.User, error) {
-	panic("unexpected FindByLogin call")
+	return r.findByLoginFn(ctx, login)
 }
 
 type passwordHasherStub struct {
-	hashFn func(string) (string, error)
+	hashFn   func(string) (string, error)
+	verifyFn func(string, string) (bool, error)
 }
 
 func (h *passwordHasherStub) Hash(password string) (string, error) {
@@ -29,7 +31,7 @@ func (h *passwordHasherStub) Hash(password string) (string, error) {
 }
 
 func (h *passwordHasherStub) Verify(password, encodedHash string) (bool, error) {
-	panic("unexpected Verify call")
+	return h.verifyFn(password, encodedHash)
 }
 
 func TestRegister_Success(t *testing.T) {

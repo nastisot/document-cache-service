@@ -18,6 +18,12 @@ import (
 	httptransport "github.com/nastisot/document-cache-service/internal/transport/http"
 )
 
+type systemClock struct{}
+
+func (systemClock) Now() time.Time {
+	return time.Now().UTC()
+}
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout,
 		&slog.HandlerOptions{
@@ -49,11 +55,12 @@ func run(logger *slog.Logger) error {
 	logger.Info("database connection established")
 
 	userRepository := postgres.NewUserRepository(pool)
+	sessionRepository := postgres.NewSessionRepository(pool)
 
 	passwordHasher := security.NewArgon2Hasher()
 	tokenProvider := security.NewTokenProvider()
 
-	authService := auth.NewService(userRepository, nil, passwordHasher, tokenProvider, nil, cfg.Auth.AdminToken, cfg.Auth.SessionTTL)
+	authService := auth.NewService(userRepository, sessionRepository, passwordHasher, tokenProvider, systemClock{}, cfg.Auth.AdminToken, cfg.Auth.SessionTTL)
 
 	authHandler := httptransport.NewAuthHandler(authService, logger)
 
