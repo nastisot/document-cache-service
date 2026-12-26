@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/nastisot/document-cache-service/internal/application/auth"
+	"github.com/nastisot/document-cache-service/internal/application/document"
 	"github.com/nastisot/document-cache-service/internal/config"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/postgres"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/security"
+	"github.com/nastisot/document-cache-service/internal/infrastructure/storage"
 	httptransport "github.com/nastisot/document-cache-service/internal/transport/http"
 )
 
@@ -61,10 +63,18 @@ func run(logger *slog.Logger) error {
 	tokenProvider := security.NewTokenProvider()
 
 	authService := auth.NewService(userRepository, sessionRepository, passwordHasher, tokenProvider, systemClock{}, cfg.Auth.AdminToken, cfg.Auth.SessionTTL)
-
 	authHandler := httptransport.NewAuthHandler(authService, logger)
 
-	router := httptransport.NewRouter(authHandler)
+	fileStorage, err := storage.NewLocalStorage(cfg.Storage.Path)
+	if err != nil {
+		return fmt.Errorf("initialize file storage: %w", err)
+	}
+
+	documentRepository := postgres.NewDocumentRepository(pool)
+	documentService := document.NewService(documentRepository, userRepository, fileStorage, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
+	documentHandler := httptransport.NewDocumentHandler(documentService, authService, logger, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
+
+	router := httptransport.NewRouter(authHandler, documentHandler)
 
 	server := &http.Server{
 		Addr:              cfg.HTTP.Addr,

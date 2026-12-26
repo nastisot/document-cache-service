@@ -107,7 +107,7 @@ func TestAuthHandler_Register(t *testing.T) {
 			}
 
 			handler := NewAuthHandler(service, logger)
-			router := NewRouter(handler)
+			router := NewRouter(handler, nil)
 
 			req := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(tt.body))
 
@@ -194,7 +194,7 @@ func TestAuthHandler_Login(t *testing.T) {
 				},
 			}
 
-			router := NewRouter(NewAuthHandler(service, logger))
+			router := NewRouter(NewAuthHandler(service, logger), nil)
 
 			req := httptest.NewRequest(http.MethodPost, "/api/auth", strings.NewReader("login=testuser123&pswd=Strong123%21"))
 
@@ -260,7 +260,7 @@ func TestAuthHandler_Logout(t *testing.T) {
 				},
 			}
 
-			router := NewRouter(NewAuthHandler(service, logger))
+			router := NewRouter(NewAuthHandler(service, logger), nil)
 
 			req := httptest.NewRequest(http.MethodDelete, "/api/auth/test-token", nil)
 

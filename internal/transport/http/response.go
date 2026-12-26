@@ -67,6 +67,12 @@ func handleError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, er
 	case errors.Is(err, domain.ErrUserNotFound):
 		writeError(w, http.StatusBadRequest, "user not found")
 
+	case errors.Is(err, domain.ErrFileTooLarge):
+		writeError(w, http.StatusBadRequest, "file too large")
+
+	case errors.Is(err, domain.ErrJSONTooLarge):
+		writeError(w, http.StatusBadRequest, "JSON data too large")
+
 	default:
 		logger.ErrorContext(
 			r.Context(),

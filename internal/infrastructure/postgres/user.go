@@ -68,3 +68,40 @@ func (r *UserRepository) FindByLogin(ctx context.Context, login string) (domain.
 
 	return user, nil
 }
+
+func (r *UserRepository) FindIDsByLogins(ctx context.Context, logins []string) (map[string]int64, error) {
+	result := make(map[string]int64, len(logins))
+
+	if len(logins) == 0 {
+		return result, nil
+	}
+
+	const query = `
+		SELECT login, id
+		FROM users
+		WHERE login = ANY($1)
+	`
+
+	rows, err := r.pool.Query(ctx, query, logins)
+	if err != nil {
+		return nil, fmt.Errorf("find users by logins: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var login string
+		var id int64
+
+		if err := rows.Scan(&login, &id); err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+
+		result[login] = id
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate users: %w", err)
+	}
+
+	return result, nil
+}
