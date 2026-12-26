@@ -13,6 +13,8 @@ import (
 
 type DocumentService interface {
 	Upload(ctx context.Context, input document.UploadInput) (domain.Document, error)
+	List(ctx context.Context, input document.ListInput) ([]document.DocumentSummary, error)
+	Get(ctx context.Context, input document.GetInput) (document.GetResult, error)
 }
 
 type DocumentHandler struct {

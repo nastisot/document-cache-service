@@ -73,6 +73,9 @@ func handleError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, er
 	case errors.Is(err, domain.ErrJSONTooLarge):
 		writeError(w, http.StatusBadRequest, "JSON data too large")
 
+	case errors.Is(err, domain.ErrDocumentNotFound):
+		writeError(w, http.StatusBadRequest, "document not found")
+
 	default:
 		logger.ErrorContext(
 			r.Context(),

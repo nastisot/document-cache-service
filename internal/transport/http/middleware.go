@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 )
 
 type Authenticator interface {
@@ -17,7 +18,18 @@ const userIDKey contextKey = iota
 func AuthMiddleware(authenticator Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			token := r.URL.Query().Get("token")
+			query, err := url.ParseQuery(r.URL.RawQuery)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "invalid query parameters")
+				return
+			}
+
+			if len(query["token"]) > 1 {
+				writeError(w, http.StatusBadRequest, "duplicate token parameter")
+				return
+			}
+
+			token := query.Get("token")
 
 			userID, err := authenticator.Authenticate(r.Context(), token)
 			if err != nil {

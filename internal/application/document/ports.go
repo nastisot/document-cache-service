@@ -9,6 +9,9 @@ import (
 
 type DocumentRepository interface {
 	Create(ctx context.Context, doc domain.Document) error
+	List(ctx context.Context, query ListQuery) ([]DocumentSummary, error)
+	FindMetadata(ctx context.Context, id string) (domain.Document, error)
+	FindJSON(ctx context.Context, id string) ([]byte, error)
 }
 
 type UserLookup interface {
@@ -18,4 +21,5 @@ type UserLookup interface {
 type FileStorage interface {
 	Save(ctx context.Context, key string, reader io.Reader, maxSize int64) (int64, error)
 	Delete(ctx context.Context, key string) error
+	Open(ctx context.Context, key string) (io.ReadCloser, error)
 }

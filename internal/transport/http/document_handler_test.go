@@ -19,10 +19,20 @@ import (
 
 type documentServiceStub struct {
 	uploadFn func(context.Context, document.UploadInput) (domain.Document, error)
+	listFn   func(context.Context, document.ListInput) ([]document.DocumentSummary, error)
+	getFn    func(context.Context, document.GetInput) (document.GetResult, error)
 }
 
 func (s *documentServiceStub) Upload(ctx context.Context, input document.UploadInput) (domain.Document, error) {
 	return s.uploadFn(ctx, input)
+}
+
+func (s *documentServiceStub) List(ctx context.Context, input document.ListInput) ([]document.DocumentSummary, error) {
+	return s.listFn(ctx, input)
+}
+
+func (s *documentServiceStub) Get(ctx context.Context, input document.GetInput) (document.GetResult, error) {
+	return s.getFn(ctx, input)
 }
 
 type multipartField struct {

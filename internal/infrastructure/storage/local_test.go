@@ -215,3 +215,48 @@ func TestLocalStorage_InvalidKey(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalStorage_Open(t *testing.T) {
+	storage, err := NewLocalStorage(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	key := uuid.NewString()
+
+	const content = "document content"
+
+	_, err = storage.Save(ctx, key, strings.NewReader(content), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	reader, err := storage.Open(ctx, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(data) != content {
+		t.Errorf("unexpected content: %q", data)
+	}
+}
+
+func TestLocalStorage_OpenMissingFile(t *testing.T) {
+	storage, err := NewLocalStorage(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = storage.Open(context.Background(), uuid.NewString())
+
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}

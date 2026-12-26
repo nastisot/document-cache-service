@@ -13,6 +13,9 @@ func NewRouter(authHandler *AuthHandler, documentHandler *DocumentHandler) *http
 
 	if documentHandler != nil {
 		mux.HandleFunc("POST /api/docs", documentHandler.Upload)
+		protected := AuthMiddleware(documentHandler.authenticator, documentHandler.logger)
+		mux.Handle("GET /api/docs", HeadMiddleware(protected(http.HandlerFunc(documentHandler.List))))
+		mux.Handle("GET /api/docs/{id}", HeadMiddleware(protected(http.HandlerFunc(documentHandler.Get))))
 	}
 
 	return mux
