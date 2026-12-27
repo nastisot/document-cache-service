@@ -2,6 +2,7 @@ package document
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -24,10 +25,20 @@ func (s *Service) Delete(ctx context.Context, input DeleteInput) error {
 		return fmt.Errorf("%w: invalid document ID", domain.ErrInvalidInput)
 	}
 
+	lock := s.locks.forID(id)
+	lock.Lock()
+	defer lock.Unlock()
+
 	doc, err := s.documents.Delete(ctx, id.String(), input.OwnerID)
 	if err != nil {
+		if !errors.Is(err, domain.ErrForbidden) {
+			s.invalidateLists(input.OwnerID)
+			s.invalidateDocument(id.String())
+		}
 		return fmt.Errorf("delete document: %w", err)
 	}
+	s.invalidateLists(doc.OwnerID)
+	s.invalidateDocument(id.String())
 
 	if doc.StorageKey != nil {
 		s.cleanupDeletedFile(ctx, doc)

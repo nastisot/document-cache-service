@@ -24,3 +24,9 @@ type FileStorage interface {
 	Delete(ctx context.Context, key string) error
 	Open(ctx context.Context, key string) (io.ReadCloser, error)
 }
+
+type Cache[K comparable, V any] interface {
+	Get(key K) (V, bool)
+	Add(key K, value V)
+	Remove(key K)
+}

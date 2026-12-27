@@ -70,8 +70,14 @@ func (s *Service) Upload(ctx context.Context, input UploadInput) (domain.Documen
 	}
 
 	if err := s.documents.Create(ctx, doc); err != nil {
+		if errors.Is(err, domain.ErrCommitOutcomeUnknown) {
+			s.invalidateLists(doc.OwnerID)
+		}
+
 		return domain.Document{}, s.handleCreateFailure(doc, err)
 	}
+
+	s.invalidateLists(doc.OwnerID)
 
 	return doc, nil
 }

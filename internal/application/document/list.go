@@ -3,6 +3,7 @@ package document
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/nastisot/document-cache-service/internal/domain"
 )
@@ -39,16 +40,7 @@ func (s *Service) List(ctx context.Context, input ListInput) ([]DocumentSummary,
 		Limit:    limit,
 	}
 
-	documents, err := s.documents.List(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("list documents: %w", err)
-	}
-
-	if documents == nil {
-		documents = []DocumentSummary{}
-	}
-
-	return documents, nil
+	return s.listDocuments(ctx, query)
 }
 
 func (s *Service) resolveOwner(ctx context.Context, viewerID int64, login string) (int64, error) {
@@ -71,4 +63,63 @@ func (s *Service) resolveOwner(ctx context.Context, viewerID int64, login string
 	}
 
 	return ownerID, nil
+}
+
+func (s *Service) listDocuments(ctx context.Context, query ListQuery) ([]DocumentSummary, error) {
+	if s.caches.List == nil {
+		return s.loadDocuments(ctx, query)
+	}
+
+	generation := s.generations.Current(query.OwnerID)
+	key := newListCacheKey(query, generation)
+
+	if docs, ok := s.caches.List.Get(key); ok {
+		return docs, nil
+	}
+
+	resultCh := s.listFlight.DoChan(
+		key.flightKey(),
+		func() (any, error) {
+			if docs, ok := s.caches.List.Get(key); ok {
+				return docs, nil
+			}
+
+			loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+
+			docs, err := s.loadDocuments(loadCtx, query)
+			if err != nil {
+				return nil, err
+			}
+
+			if estimateListSize(docs) <= maxListCacheEntrySize {
+				s.caches.List.Add(key, docs)
+			}
+			return docs, nil
+		},
+	)
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+
+	case result := <-resultCh:
+		if result.Err != nil {
+			return nil, result.Err
+		}
+
+		return result.Val.([]DocumentSummary), nil
+	}
+}
+
+func (s *Service) loadDocuments(ctx context.Context, query ListQuery) ([]DocumentSummary, error) {
+	docs, err := s.documents.List(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("list documents: %w", err)
+	}
+	if docs == nil {
+		docs = []DocumentSummary{}
+	}
+
+	return docs, nil
 }

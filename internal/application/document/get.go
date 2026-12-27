@@ -1,6 +1,7 @@
 package document
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -34,9 +35,13 @@ func (s *Service) Get(ctx context.Context, input GetInput) (GetResult, error) {
 		return GetResult{}, fmt.Errorf("%w: invalid document ID", domain.ErrInvalidInput)
 	}
 
-	doc, err := s.documents.FindMetadata(ctx, id.String())
+	lock := s.locks.forID(id)
+	lock.RLock()
+	defer lock.RUnlock()
+
+	doc, err := s.getMetadata(ctx, id.String())
 	if err != nil {
-		return GetResult{}, fmt.Errorf("get document metadata: %w", err)
+		return GetResult{}, err
 	}
 
 	if !doc.CanRead(input.ViewerID) {
@@ -56,18 +61,38 @@ func (s *Service) Get(ctx context.Context, input GetInput) (GetResult, error) {
 
 		result.FileSize = *doc.FileSize
 
-		file, err := s.storage.Open(ctx, *doc.StorageKey)
-		if err != nil {
-			return GetResult{}, fmt.Errorf("open document content: %w", err)
-		}
-
 		if input.MetadataOnly {
+			file, err := s.storage.Open(ctx, *doc.StorageKey)
+			if err != nil {
+				return GetResult{}, fmt.Errorf("open document content: %w", err)
+			}
+
 			if err := file.Close(); err != nil {
 				return GetResult{}, fmt.Errorf("close document file: %w", err)
 			}
 
 			return result, nil
 		}
+
+		if s.caches.Content != nil &&
+			result.FileSize <= s.caches.MaxContentSize {
+			data, err := s.getSmallFile(ctx, doc)
+			if err != nil {
+				return GetResult{}, err
+			}
+
+			result.File = io.NopCloser(
+				bytes.NewReader(data),
+			)
+
+			return result, nil
+		}
+
+		file, err := s.storage.Open(ctx, *doc.StorageKey)
+		if err != nil {
+			return GetResult{}, fmt.Errorf("open document content: %w", err)
+		}
+
 		result.File = file
 
 		return result, nil
@@ -79,10 +104,11 @@ func (s *Service) Get(ctx context.Context, input GetInput) (GetResult, error) {
 		return result, nil
 	}
 
-	data, err := s.documents.FindJSON(ctx, id.String())
+	data, err := s.getJSON(ctx, id.String())
 	if err != nil {
-		return GetResult{}, fmt.Errorf("get document JSON: %w", err)
+		return GetResult{}, err
 	}
+
 	result.JSONData = data
 
 	return result, nil

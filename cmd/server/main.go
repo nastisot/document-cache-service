@@ -14,6 +14,8 @@ import (
 	"github.com/nastisot/document-cache-service/internal/application/auth"
 	"github.com/nastisot/document-cache-service/internal/application/document"
 	"github.com/nastisot/document-cache-service/internal/config"
+	"github.com/nastisot/document-cache-service/internal/domain"
+	"github.com/nastisot/document-cache-service/internal/infrastructure/cache"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/postgres"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/security"
 	"github.com/nastisot/document-cache-service/internal/infrastructure/storage"
@@ -74,6 +76,46 @@ func run(logger *slog.Logger) error {
 	documentService := document.NewService(documentRepository, userRepository, fileStorage, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
 	documentService.SetLogger(logger)
 	documentHandler := httptransport.NewDocumentHandler(documentService, authService, logger, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
+
+	listCache, err := cache.NewLRU[document.ListCacheKey, []document.DocumentSummary](
+		cfg.Cache.ListCapacity,
+		cfg.Cache.TTL,
+	)
+	if err != nil {
+		return fmt.Errorf("create list cache: %w", err)
+	}
+
+	metadataCache, err := cache.NewLRU[string, domain.Document](
+		cfg.Cache.MetadataCapacity,
+		cfg.Cache.TTL,
+	)
+	if err != nil {
+		return fmt.Errorf("create metadata cache: %w", err)
+	}
+
+	contentCache, err := cache.NewLRU[string, []byte](
+		cfg.Cache.ContentCapacity,
+		cfg.Cache.TTL,
+	)
+	if err != nil {
+		return fmt.Errorf("create content cache: %w", err)
+	}
+
+	documentService.SetCaches(document.Caches{
+		List:           listCache,
+		Metadata:       metadataCache,
+		Content:        contentCache,
+		MaxContentSize: cfg.Cache.MaxContentSize,
+	})
+
+	logger.Info(
+		"document caches initialized",
+		"list_capacity", cfg.Cache.ListCapacity,
+		"metadata_capacity", cfg.Cache.MetadataCapacity,
+		"content_capacity", cfg.Cache.ContentCapacity,
+		"max_content_size", cfg.Cache.MaxContentSize,
+		"ttl", cfg.Cache.TTL.String(),
+	)
 
 	router := httptransport.NewRouter(authHandler, documentHandler)
 
