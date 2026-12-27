@@ -1,21 +1,82 @@
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-documents}
       POSTGRES_USER: ${POSTGRES_USER:-documents}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-documents}
+
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
       interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: document-cache-service:local
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://${POSTGRES_USER:-documents}:${POSTGRES_PASSWORD:-documents}@postgres:5432/${POSTGRES_DB:-documents}?sslmode=disable
+
+    command:
+      - goose
+      - -dir
+      - /app/migrations
+      - up
+
+    restart: "no"
+
+  app:
+    image: document-cache-service:local
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-documents}:${POSTGRES_PASSWORD:-documents}@postgres:5432/${POSTGRES_DB:-documents}?sslmode=disable
+      STORAGE_PATH: /app/data/documents
+
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+
+    volumes:
+      - document_data:/app/data/documents
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
       timeout: 3s
       retries: 5
       start_period: 5s
-    restart: unless-stopped
 
 volumes:
   postgres_data:
+  document_data:
