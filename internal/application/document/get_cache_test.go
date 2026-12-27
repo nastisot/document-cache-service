@@ -409,3 +409,68 @@ func TestDocumentCache_ConcurrentDelete(t *testing.T) {
 		t.Fatalf("expected document not found, got %v", err)
 	}
 }
+
+func TestDocumentCache_HeadUsesCachedFile(t *testing.T) {
+	var openCalls int
+
+	payload := []byte("document content")
+	key := cachedDocumentID
+	size := int64(len(payload))
+
+	repository := &documentRepositoryStub{
+		findMetadataFn: func(ctx context.Context, id string) (domain.Document, error) {
+			return domain.Document{
+				ID:         id,
+				OwnerID:    42,
+				Name:       "document.txt",
+				MIMEType:   "text/plain",
+				StorageKey: &key,
+				FileSize:   &size,
+			}, nil
+		},
+	}
+
+	storage := &fileStorageStub{
+		openFn: func(ctx context.Context, key string) (io.ReadCloser, error) {
+			openCalls++
+
+			return io.NopCloser(bytes.NewReader(payload)), nil
+		},
+	}
+
+	service := newCachedDocumentService(t, repository, storage)
+	ctx := context.Background()
+
+	input := GetInput{
+		ViewerID:   42,
+		DocumentID: cachedDocumentID,
+	}
+
+	result, err := service.Get(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := result.File.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	input.MetadataOnly = true
+
+	result, err = service.Get(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if result.File != nil {
+		t.Fatal("HEAD must not return file content")
+	}
+
+	if result.FileSize != size {
+		t.Fatalf("file size = %d, want %d", result.FileSize, size)
+	}
+
+	if openCalls != 1 {
+		t.Fatalf("storage opens = %d, want 1", openCalls)
+	}
+}

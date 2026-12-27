@@ -62,6 +62,11 @@ func (s *Service) Get(ctx context.Context, input GetInput) (GetResult, error) {
 		result.FileSize = *doc.FileSize
 
 		if input.MetadataOnly {
+			if s.caches.Content != nil {
+				if _, ok := s.caches.Content.Get(id.String()); ok {
+					return result, nil
+				}
+			}
 			file, err := s.storage.Open(ctx, *doc.StorageKey)
 			if err != nil {
 				return GetResult{}, fmt.Errorf("open document content: %w", err)
