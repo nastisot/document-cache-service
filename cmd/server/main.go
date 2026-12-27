@@ -72,6 +72,7 @@ func run(logger *slog.Logger) error {
 
 	documentRepository := postgres.NewDocumentRepository(pool)
 	documentService := document.NewService(documentRepository, userRepository, fileStorage, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
+	documentService.SetLogger(logger)
 	documentHandler := httptransport.NewDocumentHandler(documentService, authService, logger, cfg.Storage.MaxFileSize, cfg.Storage.MaxJSONSize)
 
 	router := httptransport.NewRouter(authHandler, documentHandler)

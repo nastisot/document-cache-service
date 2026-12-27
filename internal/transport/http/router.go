@@ -16,6 +16,7 @@ func NewRouter(authHandler *AuthHandler, documentHandler *DocumentHandler) *http
 		protected := AuthMiddleware(documentHandler.authenticator, documentHandler.logger)
 		mux.Handle("GET /api/docs", HeadMiddleware(protected(http.HandlerFunc(documentHandler.List))))
 		mux.Handle("GET /api/docs/{id}", HeadMiddleware(protected(http.HandlerFunc(documentHandler.Get))))
+		mux.Handle("DELETE /api/docs/{id}", protected(http.HandlerFunc(documentHandler.Delete)))
 	}
 
 	return mux

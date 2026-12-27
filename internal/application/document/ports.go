@@ -12,6 +12,7 @@ type DocumentRepository interface {
 	List(ctx context.Context, query ListQuery) ([]DocumentSummary, error)
 	FindMetadata(ctx context.Context, id string) (domain.Document, error)
 	FindJSON(ctx context.Context, id string) ([]byte, error)
+	Delete(ctx context.Context, id string, ownerID int64) (domain.Document, error)
 }
 
 type UserLookup interface {

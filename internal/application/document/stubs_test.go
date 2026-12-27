@@ -12,6 +12,7 @@ type documentRepositoryStub struct {
 	listFn         func(context.Context, ListQuery) ([]DocumentSummary, error)
 	findMetadataFn func(context.Context, string) (domain.Document, error)
 	findJSONFn     func(context.Context, string) ([]byte, error)
+	deleteFn       func(context.Context, string, int64) (domain.Document, error)
 }
 
 func (s *documentRepositoryStub) Create(ctx context.Context, doc domain.Document) error {
@@ -28,6 +29,10 @@ func (s *documentRepositoryStub) FindMetadata(ctx context.Context, id string) (d
 
 func (s *documentRepositoryStub) FindJSON(ctx context.Context, id string) ([]byte, error) {
 	return s.findJSONFn(ctx, id)
+}
+
+func (s *documentRepositoryStub) Delete(ctx context.Context, id string, ownerID int64) (domain.Document, error) {
+	return s.deleteFn(ctx, id, ownerID)
 }
 
 type userLookupStub struct {

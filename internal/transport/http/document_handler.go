@@ -15,6 +15,7 @@ type DocumentService interface {
 	Upload(ctx context.Context, input document.UploadInput) (domain.Document, error)
 	List(ctx context.Context, input document.ListInput) ([]document.DocumentSummary, error)
 	Get(ctx context.Context, input document.GetInput) (document.GetResult, error)
+	Delete(ctx context.Context, input document.DeleteInput) error
 }
 
 type DocumentHandler struct {
